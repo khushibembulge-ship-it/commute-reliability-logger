@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bengaluru Commute Reliability Logger</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #f4f6f9;
+      color: #1e293b;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.6rem; color: #0f172a; }
+    header p { margin: 0; color: #475569; font-size: 0.95rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 768px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #ffffff;
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+      color: #0f172a;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    select, input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+      margin-top: 8px;
+      font-size: 0.85rem;
+    }
+    .btn-secondary:hover { background: #cbd5e1; }
+
+    .error {
+      color: #dc2626;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      min-height: 18px;
+    }
+
+    .insight-box {
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+    }
+    .insight-box strong { color: #1e40af; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    th { background: #f8fafc; color: #475569; font-weight: 600; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .on-time { background: #dcfce7; color: #166534; }
+    .moderate { background: #fef3c7; color: #92400e; }
+    .severe { background: #fee2e2; color: #991b1b; }
+
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Bengaluru Commute Reliability Logger</h1>
+      <p>Track actual vs. expected travel time to find the most reliable routes, modes, and departure windows.</p>
+    </header>
+
+    <div class="grid">
+      <!-- Trip Logger Form -->
+      <div class="card">
+        <h2>Log a Trip</h2>
+        <form id="tripForm">
+          <div class="form-group">
+            <label for="mode">Transport Mode</label>
+            <select id="mode">
+              <option value="BMTC Bus">BMTC Bus</option>
+              <option value="Namma Metro">Namma Metro</option>
+              <option value="Auto/Cab">Auto/Cab</option>
+              <option value="Bike">Bike</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="route">Route / Corridor</label>
+            <select id="route">
+              <option value="">-- Select a Route --</option>
+              <option value="BTM -> Silk Board -> Electronic City">BTM → Silk Board → Electronic City</option>
+              <option value="Majestic -> Indiranagar">Majestic → Indiranagar</option>
+              <option value="Hebbal -> Manyata Tech Park">Hebbal → Manyata Tech Park</option>
+              <option value="Koramangala -> Whitefield">Koramangala → Whitefield</option>
+              <option value="Jayanagar -> MG Road">Jayanagar → MG Road</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="slot">Departure Slot</label>
+            <select id="slot">
+              <option value="7-8 AM">7–8 AM</option>
+              <option value="8-9 AM">8–9 AM</option>
+              <option value="9-10 AM">9–10 AM</option>
+              <option value="6-7 PM">6–7 PM</option>
+            </select>
+          </div>
+
+          <div class="row-2">
+            <div class="form-group">
+              <label for="expected">Expected Time (mins)</label>
+              <input type="number" id="expected" placeholder="e.g. 30" />
+            </div>
+            <div class="form-group">
+              <label for="actual">Actual Time (mins)</label>
+              <input type="number" id="actual" placeholder="e.g. 42" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reason">Reason for Delay (optional)</label>
+            <select id="reason">
+              <option value="No Delay">No Delay</option>
+              <option value="Heavy Traffic">Heavy Traffic</option>
+              <option value="Signal/Junction">Signal/Junction</option>
+              <option value="Rain">Rain</option>
+              <option value="Breakdown">Breakdown</option>
+            </select>
+          </div>
+
+          <div class="error" id="errorMsg"></div>
+          <button type="submit">Log Trip</button>
+          <button type="button" class="btn-secondary" id="resetBtn">Reset to Sample Data</button>
+        </form>
+      </div>
+
+      <!-- Insights + Chart -->
+      <div class="card">
+        <h2>Reliability Insights</h2>
+        <div class="insight-box" id="bestSlotBox">Best Departure Window: Calculating...</div>
+        <div class="insight-box" id="bestModeBox">Most Reliable Mode: Calculating...</div>
+        <div class="insight-box" id="avgDelayBox">Overall Average Delay: Calculating...</div>
+        <canvas id="delayChart" height="175"></canvas>
+      </div>
+    </div>
+
+    <!-- Logged Trips Table -->
+    <div class="card">
+      <h2>Recent Commute Logs</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mode</th>
+              <th>Route</th>
+              <th>Slot</th>
+              <th>Expected</th>
+              <th>Actual</th>
+              <th>Delay</th>
+              <th>Status</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "bengaluru_commute_logs_v1";
+
+    const SAMPLE_TRIPS = [
+      { mode: "Namma Metro", route: "Majestic -> Indiranagar", slot: "7-8 AM", expected: 20, actual: 22, reason: "No Delay" },
+      { mode: "Namma Metro", route: "Jayanagar -> MG Road", slot: "8-9 AM", expected: 18, actual: 21, reason: "No Delay" },
+      { mode: "BMTC Bus", route: "BTM -> Silk Board -> Electronic City", slot: "8-9 AM", expected: 40, actual: 62, reason: "Heavy Traffic" },
+      { mode: "BMTC Bus", route: "Hebbal -> Manyata Tech Park", slot: "7-8 AM", expected: 20, actual: 26, reason: "Signal/Junction" },
+      { mode: "Auto/Cab", route: "Koramangala -> Whitefield", slot: "9-10 AM", expected: 45, actual: 70, reason: "Heavy Traffic" },
+      { mode: "Bike", route: "BTM -> Silk Board -> Electronic City", slot: "7-8 AM", expected: 30, actual: 33, reason: "No Delay" },
+      { mode: "Bike", route: "Hebbal -> Manyata Tech Park", slot: "8-9 AM", expected: 15, actual: 24, reason: "Signal/Junction" },
+      { mode: "Auto/Cab", route: "BTM -> Silk Board -> Electronic City", slot: "6-7 PM", expected: 40, actual: 68, reason: "Rain" },
+      { mode: "BMTC Bus", route: "Koramangala -> Whitefield", slot: "6-7 PM", expected: 50, actual: 75, reason: "Heavy Traffic" },
+      { mode: "Namma Metro", route: "Majestic -> Indiranagar", slot: "9-10 AM", expected: 20, actual: 23, reason: "No Delay" },
+      { mode: "Bike", route: "Jayanagar -> MG Road", slot: "6-7 PM", expected: 22, actual: 30, reason: "Signal/Junction" },
+      { mode: "Auto/Cab", route: "Majestic -> Indiranagar", slot: "8-9 AM", expected: 25, actual: 39, reason: "Heavy Traffic" }
+    ];
+
+    let trips = loadTrips();
+    let chartInstance = null;
+
+    function loadTrips() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        return JSON.parse(saved);
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(SAMPLE_TRIPS));
+      return [...SAMPLE_TRIPS];
+    }
+
+    function saveTrips() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trips));
+    }
+
+    function getStatus(delay) {
+      if (delay <= 5) return { label: "On Time", cls: "on-time" };
+      if (delay <= 15) return { label: "Moderate", cls: "moderate" };
+      return { label: "Severe", cls: "severe" };
+    }
+
+    function calculateAverages(key) {
+      const groups = {};
+      trips.forEach(t => {
+        const delay = t.actual - t.expected;
+        if (!groups[t[key]]) groups[t[key]] = { sum: 0, count: 0 };
+        groups[t[key]].sum += delay;
+        groups[t[key]].count += 1;
+      });
+      const result = {};
+      for (const k in groups) {
+        result[k] = Number((groups[k].sum / groups[k].count).toFixed(1));
+      }
+      return result;
+    }
+
+    function findLowest(obj) {
+      let bestKey = "-";
+      let bestVal = Infinity;
+      for (const k in obj) {
+        if (obj[k] < bestVal) {
+          bestVal = obj[k];
+          bestKey = k;
+        }
+      }
+      return { key: bestKey, val: bestVal };
+    }
+
+    function renderAll() {
+      // Table
+      const tbody = document.getElementById("logsTableBody");
+      tbody.innerHTML = "";
+      trips.slice().reverse().forEach(t => {
+        const delay = t.actual - t.expected;
+        const status = getStatus(delay);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${t.mode}</td>
+          <td>${t.route}</td>
+          <td>${t.slot}</td>
+          <td>${t.expected} min</td>
+          <td>${t.actual} min</td>
+          <td>${delay > 0 ? "+" + delay : delay} min</td>
+          <td><span class="badge ${status.cls}">${status.label}</span></td>
+          <td>${t.reason}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Insights
+      const slotAvgs = calculateAverages("slot");
+      const modeAvgs = calculateAverages("mode");
+      const bestSlot = findLowest(slotAvgs);
+      const bestMode = findLowest(modeAvgs);
+      const totalDelay = trips.reduce((acc, t) => acc + (t.actual - t.expected), 0);
+      const overallAvg = (totalDelay / trips.length).toFixed(1);
+
+      document.getElementById("bestSlotBox").innerHTML =
+        `<strong>Best Departure Window:</strong> ${bestSlot.key} (avg delay: ${bestSlot.val} mins)`;
+      document.getElementById("bestModeBox").innerHTML =
+        `<strong>Most Reliable Mode:</strong> ${bestMode.key} (avg delay: ${bestMode.val} mins)`;
+      document.getElementById("avgDelayBox").innerHTML =
+        `<strong>Overall Average Delay:</strong> ${overallAvg} mins across ${trips.length} trips`;
+
+      // Chart
+      const labels = Object.keys(slotAvgs);
+      const values = Object.values(slotAvgs);
+      const ctx = document.getElementById("delayChart").getContext("2d");
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "Avg Delay (mins) by Slot",
+            data: values,
+            backgroundColor: ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: true }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: "Minutes" } }
+          }
+        }
+      });
+    }
+
+    document.getElementById("tripForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const errorMsg = document.getElementById("errorMsg");
+      errorMsg.textContent = "";
+
+      const mode = document.getElementById("mode").value;
+      const route = document.getElementById("route").value;
+      const slot = document.getElementById("slot").value;
+      const expected = Number(document.getElementById("expected").value);
+      const actual = Number(document.getElementById("actual").value);
+      const reason = document.getElementById("reason").value;
+
+      if (!route) {
+        errorMsg.textContent = "Please select a route.";
+        return;
+      }
+      if (!expected || expected <= 0 || !actual || actual <= 0) {
+        errorMsg.textContent = "Expected and Actual times must be greater than 0.";
+        return;
+      }
+
+      trips.push({ mode, route, slot, expected, actual, reason });
+      saveTrips();
+      renderAll();
+
+      document.getElementById("expected").value = "";
+      document.getElementById("actual").value = "";
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", function () {
+      trips = [...SAMPLE_TRIPS];
+      saveTrips();
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
